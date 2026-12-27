@@ -1,5 +1,7 @@
 /** @format */
 
+import type { Guild } from 'discord.js';
+
 const lastReactionTime = new Map<string, number>();
 const warnedGuilds = new Set<string>();
 
@@ -78,6 +80,26 @@ export function renderEmojis(
         );
     })
     .trim();
+}
+
+/**
+ * Fix the custom emoji in a command's answer: the model writes `:name:`, or gets the ID wrong.
+ * Unlike renderEmojis, it leaves unknown names, since an answer may hold code such as `:root:`.
+ *
+ * @param sources - Texts with the `<:name:id>` of emoji the answer may use; the first one wins.
+ */
+export function fixEmojis(text: string, guild: Guild | null, sources: readonly string[]): string {
+  const known = [
+    ...sources.flatMap((source) => source.match(/<a?:\w+:\d+>/g) ?? []),
+    ...(guild?.emojis.cache.map(String) ?? [])
+  ];
+  return text.replace(
+    /<a?:(\w+):\d+>|(?<!\w):(\w+):(?!\w)/g,
+    (all, full?: string, name?: string) =>
+      known.includes(all) ? all : (
+        (known.find((emoji) => emoji.split(':')[1] === (full ?? name)) ?? all)
+      )
+  );
 }
 
 /** Whether the channel's reaction cooldown has passed and the chance roll succeeds. */

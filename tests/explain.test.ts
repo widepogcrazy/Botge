@@ -11,7 +11,14 @@ vi.mock('src/api/llm.ts', () => ({
   ): Promise<string> => await client.ask(input)
 }));
 vi.mock('src/api/config/llm-config.ts', () => ({
-  llmConfig: { explain: { prompt: 'Explain {content}', instructions: '', imageDetail: 'low' } },
+  llmConfig: {
+    explain: {
+      prompt: 'Explain {content}',
+      instructions: '',
+      imageDetail: 'low',
+      emojis: ['<:peepoCute:7>']
+    }
+  },
   withEmojiInstruction: (): string => ''
 }));
 
@@ -29,14 +36,17 @@ const { messageContextMenuCommandHandler } =
 
 type Input = readonly { readonly content: unknown }[];
 
-async function explain(target: object): Promise<Input> {
-  const ask = vi.fn().mockResolvedValue('ok');
+const editReply = vi.fn();
+
+async function explain(target: object, answer = 'ok'): Promise<Input> {
+  const ask = vi.fn().mockResolvedValue(answer);
   await messageContextMenuCommandHandler({ openai: { explain: { ask } } } as never)({
     commandName: 'Explain',
     user: { id: 'u1' },
     channelId: 'c1',
     deferReply: vi.fn(),
-    editReply: vi.fn(),
+    editReply,
+    guild: { emojis: { cache: new Collection([['9', '<a:WTF:9>']]) } },
     targetMessage: {
       id: 'm1',
       content: '',
@@ -63,6 +73,16 @@ beforeEach(() => {
 test('explain sees names, not ids', async () => {
   const [{ content }] = await explain({ content: '<@5> :) <:om2:123>' });
   expect(content).toContain('@friend :) :om2:');
+});
+
+test('explain shows emotes instead of their names, and leaves other text alone', async () => {
+  await explain(
+    { content: 'lol <:om2:123>' },
+    ':om2: means laughing :peepoCute: <:peepoCute:70> :WTF: at 10:30:45, not :root:'
+  );
+  expect(editReply).toHaveBeenLastCalledWith(
+    '<:om2:123> means laughing <:peepoCute:7> <:peepoCute:7> <a:WTF:9> at 10:30:45, not :root:'
+  );
 });
 
 test('explain gets the text and picture of a link preview, not the page as an image', async () => {

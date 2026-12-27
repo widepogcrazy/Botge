@@ -8,6 +8,8 @@ import { logError } from '../../utils/public/log-error.ts';
 import { createLlmResponse } from '../../api/llm.ts';
 import { llmConfig, withEmojiInstruction } from '../../api/config/llm-config.ts';
 
+import { contentSource } from '../../modules/chat/message-to-entry.ts';
+import { fixEmojis } from '../../modules/chat/reactions.ts';
 import { readMessage } from '../../modules/chat/read-message.ts';
 import { CONTEXT_MENU_COMMAND_NAMES } from '../../modules/discord/commands.ts';
 import type { ApiManager } from '../../modules/bot/api-manager.ts';
@@ -57,7 +59,7 @@ export function messageContextMenuCommandHandler(apiManager: Readonly<ApiManager
             ]
           });
 
-        const messageContent = await createLlmResponse(
+        const answer = await createLlmResponse(
           openai,
           explain,
           input,
@@ -66,6 +68,10 @@ export function messageContextMenuCommandHandler(apiManager: Readonly<ApiManager
           'explain',
           interaction.channelId
         );
+        const messageContent = fixEmojis(answer, interaction.guild, [
+          contentSource(interaction.targetMessage).content,
+          ...explain.emojis
+        ]);
         const reply =
           messageContent.length > MAX_DISCORD_MESSAGE_LENGTH ?
             messageContent.slice(0, MAX_DISCORD_MESSAGE_LENGTH - 5) + ' ...'
