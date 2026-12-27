@@ -9,7 +9,6 @@ import {
 import { logError } from '../../utils/public/log-error.ts';
 import { createLlmResponse } from '../../api/llm.ts';
 import { llmConfig, withEmojiInstruction } from '../../api/config/llm-config.ts';
-import { fixEmojis } from '../../modules/chat/reactions.ts';
 import type { ReadonlyOpenAI, OpenAIResponseInput } from '../../types.ts';
 import type { Guild } from '../../modules/discord/guild.ts';
 
@@ -72,7 +71,7 @@ export function chatgptHandler(openai: ReadonlyOpenAI | undefined) {
         return inputImage ?? [{ role: 'user', content: prompt }];
       })();
 
-      const answer = await createLlmResponse(
+      const messageContent = await createLlmResponse(
         openai,
         config,
         input,
@@ -81,7 +80,6 @@ export function chatgptHandler(openai: ReadonlyOpenAI | undefined) {
         'chatgpt',
         interaction.channelId
       );
-      const messageContent = fixEmojis(answer, interaction.guild, [prompt, ...config.emojis]);
       const reply =
         messageContent.length > MAX_DISCORD_MESSAGE_LENGTH ?
           messageContent.slice(0, MAX_DISCORD_MESSAGE_LENGTH - 5) + ' ...'
